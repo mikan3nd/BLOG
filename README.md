@@ -1,6 +1,6 @@
 # みかんの読みもの — 静的ブログフロントエンド
 
-WordPress.com を記事CMSとして利用し、公開REST APIから記事・カテゴリー・タグを取得する、ビルド不要の静的ブログです。フロントエンドの配信は GitHub Pages を想定しています。
+WordPress.com を記事CMSとして利用し、公開REST APIから記事・カテゴリー・タグを取得する、ビルド不要の静的ブログです。フロントエンドはCloudflare Pagesで配信し、GitHubの `main` ブランチへのpushで自動デプロイします。
 
 ## 構成
 
@@ -19,9 +19,11 @@ WordPress.com を記事CMSとして利用し、公開REST APIから記事・カ�
 
 アイキャッチ画像・本文画像はWordPressメディアライブラリへのアップロードを推奨します。公開APIの読み取りは認証不要です。APIから取得した記事一覧（各ページ）・分類マスタは、現在のタブ内だけで最大5分キャッシュします。全記事をブラウザに保存しません。
 
-## GitHub Pages
+## Cloudflare Pages
 
-`.github/workflows/pages.yml` は `main` ブランチへのpush時に静的ファイルをPagesへデプロイします。リポジトリの **Settings → Pages → Build and deployment → Source** を **GitHub Actions** に設定してください（初回のみ）。公開先の標準URLは `https://mikan3nd.github.io/BLOG/` です。
+このリポジトリはCloudflare PagesのGit連携で `main` ブランチから公開します。ビルド不要の静的サイトのため、ビルドコマンドは空欄、出力ディレクトリはリポジトリのルート（`/`）に設定します。Cloudflare PagesがGitHubへのpushを検知して自動デプロイします。公開URLは `https://mikanblog9.pages.dev/` です。
+
+GitHub ActionsによるGitHub Pages公開は使用しません。Cloudflare Pagesのプロジェクト設定はCloudflareダッシュボードで管理します。
 
 ## WordPress.com API
 
