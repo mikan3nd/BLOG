@@ -1,5 +1,5 @@
 import { SITE } from './config.js';
-import { getPosts, getCategories, getTags, getSeriesNames, getTermName, termLabel, plainText, formatDate, setupThemeToggle } from './api.js';
+import { getPosts, getCategories, getTags, getSeriesNamesForPost, isSeriesTaxonomyTerm, getTermName, termLabel, plainText, formatDate, setupThemeToggle } from './api.js';
 
 setupThemeToggle();
 const params = new URLSearchParams(location.search);
@@ -63,13 +63,14 @@ function drawFilterContainer(id, terms, selected, includeReset = true) {
   });
 }
 let categories = [], tags = [];
+const categoriesPromise = getCategories().then(data => { categories = data; return data; }).catch(error => { console.warn('Category loading failed', error); return []; });
 function renderFilters() {
-  drawFilterContainer('category-filters', categories, state.category);
+  drawFilterContainer('category-filters', categories.filter(category => !isSeriesTaxonomyTerm(category, categories)), state.category);
   drawFilterContainer('tag-filters', tags.filter(tag => !getTermName(tag).toLowerCase().startsWith('series:')), state.tag);
 }
 async function loadFilters() {
   try {
-    const [categoryData, tagData] = await Promise.all([getCategories(), getTags()]);
+    const [categoryData, tagData] = await Promise.all([categoriesPromise, getTags()]);
     categories = categoryData; tags = tagData; renderFilters();
   } catch (error) {
     document.querySelector('#category-filters').innerHTML = '<span class="muted">分類を取得できませんでした</span>';
@@ -86,12 +87,12 @@ function createCard(post) {
   else imageBox.append(placeholder());
   const body = document.createElement('div'); body.className = 'card-body';
   const badges = document.createElement('div'); badges.className = 'badge-row';
-  termEntries(post, 'categories').slice(0, 2).forEach(category => { const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = termLabel(getTermName(category)); badges.append(badge); });
+  termEntries(post, 'categories').filter(category => !isSeriesTaxonomyTerm(category, categories)).slice(0, 2).forEach(category => { const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = termLabel(getTermName(category)); badges.append(badge); });
   const title = document.createElement('h3'); title.className = 'card-title'; title.textContent = plainText(post.title) || 'タイトルなし';
   const excerpt = document.createElement('p'); excerpt.className = 'card-excerpt'; excerpt.textContent = plainText(post.excerpt || post.content || '').slice(0, 155);
   const meta = document.createElement('div'); meta.className = 'card-meta'; const date = document.createElement('time'); date.textContent = formatDate(post.date); const arrow = document.createElement('span'); arrow.className = 'card-arrow'; arrow.textContent = '↗'; meta.append(date, arrow);
   body.append(badges, title, excerpt, meta);
-  const series = getSeriesNames(termEntries(post, 'tags'));
+  const series = getSeriesNamesForPost(post, categories);
   if (series.length) { const note = document.createElement('div'); note.className = 'card-series'; note.textContent = `連載：${series.join('・')}`; body.append(note); }
   link.append(imageBox, body); card.append(link); return card;
 }
@@ -111,6 +112,7 @@ async function renderPosts() {
   grid.replaceChildren(); const loading = document.createElement('div'); loading.className = 'loading-card'; loading.innerHTML = '<span class="spinner"></span><span>記事を読み込んでいます</span>'; grid.append(loading); notice.hidden = true;
   try {
     const result = await getPosts({ page: state.page, number: SITE.postsPerPage, search: state.q, category: state.category, tag: state.tag });
+    await categoriesPromise;
     grid.replaceChildren(); resultCount.textContent = result.found ? `${result.found.toLocaleString('ja-JP')} 件の記事` : '記事がありません';
     if (!result.posts.length) {
       const empty = document.createElement('div'); empty.className = 'empty-results'; empty.innerHTML = '<span class="empty-mark">…</span><h3>記事が見つかりませんでした</h3><p>検索語や絞り込み条件を変えてお試しください。</p>'; grid.append(empty);

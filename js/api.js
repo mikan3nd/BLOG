@@ -245,3 +245,47 @@ export function setupThemeToggle() {
     localStorage.setItem('mikan-theme', root.dataset.theme);
   }));
 }
+
+
+const SERIES_ROOT_CATEGORY = '連載';
+function categoryId(term) { return String(term?.ID ?? term?.id ?? ''); }
+function categoryParentId(term) { return String(term?.parent ?? 0); }
+function prefixedSeriesName(term) {
+  const match = getTermName(term).trim().match(/^連載[:：]\s*(.+)$/);
+  return match?.[1]?.trim() || '';
+}
+
+export function getSeriesCategoryEntries(categories = []) {
+  const roots = new Set(categories
+    .filter(category => getTermName(category).trim() === SERIES_ROOT_CATEGORY && categoryParentId(category) === '0')
+    .map(categoryId).filter(Boolean));
+  return categories.flatMap(term => {
+    const childName = roots.has(categoryParentId(term)) ? getTermName(term).trim() : '';
+    const name = childName || prefixedSeriesName(term);
+    return name ? [{ id: categoryId(term), term, name }] : [];
+  });
+}
+
+export function isSeriesTaxonomyTerm(term, categories = []) {
+  const name = getTermName(term).trim();
+  if (name === SERIES_ROOT_CATEGORY && categoryParentId(term) === '0') return true;
+  const id = categoryId(term);
+  return Boolean(prefixedSeriesName(term)) || getSeriesCategoryEntries(categories).some(entry => entry.id && entry.id === id);
+}
+
+export function getSeriesCategoryEntriesForPost(post, categories = []) {
+  const assigned = post?.categories;
+  const terms = !assigned ? [] : (Array.isArray(assigned) ? assigned : Object.values(assigned));
+  const ids = new Set(terms.map(categoryId).filter(Boolean));
+  const names = new Set(terms.map(term => getTermName(term).trim()).filter(Boolean));
+  return getSeriesCategoryEntries(categories).filter(entry =>
+    (entry.id && ids.has(entry.id)) || names.has(getTermName(entry.term).trim()));
+}
+
+export function getSeriesNamesForPost(post, categories = []) {
+  const assignedTags = post?.tags;
+  const tags = !assignedTags ? [] : (Array.isArray(assignedTags) ? assignedTags : Object.values(assignedTags));
+  const tagNames = getSeriesNames(tags);
+  const categoryNames = getSeriesCategoryEntriesForPost(post, categories).map(entry => entry.name);
+  return [...new Set([...tagNames, ...categoryNames])];
+}

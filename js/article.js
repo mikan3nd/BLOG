@@ -1,5 +1,5 @@
 import { SITE } from './config.js';
-import { getPost, getPosts, getTags, getSeriesNames, getSeriesTag, getTermName, termLabel, formatDate, readingMinutes, prepareEmbeds, sanitizeArticleHtml, enhanceArticleContent, setupThemeToggle } from './api.js';
+import { getPost, getPosts, getCategories, getSeriesCategoryEntriesForPost, isSeriesTaxonomyTerm, getTermName, termLabel, formatDate, readingMinutes, prepareEmbeds, sanitizeArticleHtml, enhanceArticleContent, setupThemeToggle } from './api.js';
 
 setupThemeToggle();
 const id = new URLSearchParams(location.search).get('id');
@@ -13,14 +13,17 @@ function terms(post, property) { const value = post?.[property]; return value ? 
 function showTerms(container, values, className) {
   container.replaceChildren(); values.forEach(value => { const name = getTermName(value); if (!name) return; const chip = document.createElement('span'); chip.className = className; chip.textContent = termLabel(name); container.append(chip); });
 }
-function allPostsForTag(tagName, found = 0) {
-  const pages = Math.min(Math.max(1, Math.ceil(found / 100)), 10);
-  return Promise.all(Array.from({ length: pages }, (_, index) => getPosts({ page: index + 1, number: 100, tag: tagName }))).then(results => results.flatMap(result => result.posts));
+async function allPostsForFilter(filter) {
+  const first = await getPosts({ page: 1, number: 100, ...filter });
+  const pages = Math.min(Math.ceil(first.found / 100), 10);
+  const extra = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, index) => getPosts({ page: index + 2, number: 100, ...filter })));
+  return [...first.posts, ...extra.flatMap(result => result.posts)];
 }
 function buildSeriesToc(seriesName, posts, currentId) {
   const toc = document.querySelector('#series-toc');
   const ordered = [...posts].sort((a, b) => new Date(a.date) - new Date(b.date));
   if (ordered.length < 1) return;
+  const group = document.createElement('section'); group.className = 'series-toc-group';
   const heading = document.createElement('h2'); heading.className = 'series-toc-title'; heading.textContent = `連載目次｜${seriesName}`;
   const list = document.createElement('ul');
   ordered.forEach((post, index) => {
@@ -30,14 +33,16 @@ function buildSeriesToc(seriesName, posts, currentId) {
     const title = document.createElement('span'); title.textContent = post.title?.rendered || post.title || 'タイトルなし';
     link.append(number, title); item.append(link); list.append(item);
   });
-  toc.replaceChildren(heading, list); toc.hidden = false;
+  group.append(heading, list); toc.append(group); toc.hidden = false;
 }
-function buildSeriesNavigation(posts, currentId) {
+function buildSeriesNavigation(seriesName, posts, currentId) {
   const nav = document.querySelector('#series-navigation');
   const ordered = [...posts].sort((a,b) => new Date(a.date) - new Date(b.date));
   const index = ordered.findIndex(post => String(post.ID) === String(currentId));
   if (index < 0) return;
   const previous = ordered[index - 1], next = ordered[index + 1];
+  const group = document.createElement('section'); group.className = 'series-nav-group';
+  const heading = document.createElement('h2'); heading.className = 'series-toc-title'; heading.textContent = `連載の続きを読む｜${seriesName}`;
   const wrap = document.createElement('div'); wrap.className = 'series-nav-links';
   const create = (post, label, side) => {
     const link = document.createElement(post ? 'a' : 'div'); link.className = `series-nav-link${post ? '' : ' disabled'}`;
@@ -46,7 +51,8 @@ function buildSeriesNavigation(posts, currentId) {
     const title = document.createElement('span'); title.textContent = post ? post.title?.rendered || post.title || '記事' : side === 'previous' ? '最初の記事です' : '最新の記事です';
     link.append(small, title); return link;
   };
-  wrap.append(create(previous, '← 前の記事', 'previous'), create(next, '次の記事 →', 'next')); nav.replaceChildren(wrap);
+  wrap.append(create(previous, '← 前の記事', 'previous'), create(next, '次の記事 →', 'next'));
+  group.append(heading, wrap); nav.append(group);
 }
 function openLightbox({ src, alt }) { lightboxImage.src = src; lightboxImage.alt = alt; lightbox.hidden = false; document.body.style.overflow = 'hidden'; }
 function closeLightbox() { lightbox.hidden = true; lightboxImage.removeAttribute('src'); document.body.style.overflow = ''; }
@@ -67,6 +73,7 @@ async function renderArticle() {
   try {
     const post = await getPost(id);
     if (!post || post.status !== 'publish') throw new Error('not public');
+    const allCategories = await getCategories().catch(error => { console.warn('Category loading failed', error); return []; });
     const title = post.title || 'タイトルなし';
     document.title = `${title} | ${SITE.name}`;
     document.querySelector('#article-title').textContent = title;
@@ -74,24 +81,34 @@ async function renderArticle() {
     document.querySelector('#article-date').textContent = formatDate(post.date);
     document.querySelector('#article-author').textContent = post.author?.name || SITE.name;
     document.querySelector('#reading-time').textContent = `約${readingMinutes(post.content)}分`;
-    showTerms(document.querySelector('#article-categories'), terms(post,'categories'), 'badge');
+    showTerms(document.querySelector('#article-categories'), terms(post,'categories').filter(category => !isSeriesTaxonomyTerm(category, allCategories)), 'badge');
     showTerms(document.querySelector('#article-tags'), terms(post,'tags').filter(t => !getTermName(t).toLowerCase().startsWith('series:')), 'tag');
     const imageUrl = post.featured_image || post.post_thumbnail?.URL || post.post_thumbnail?.url;
     if (imageUrl && /^https?:\/\//i.test(imageUrl)) { const img = document.querySelector('#featured-image'); img.src = imageUrl; img.alt = title; document.querySelector('#featured-wrap').hidden = false; }
     content.innerHTML = sanitizeArticleHtml(prepareEmbeds(post.content || '<p>この記事には本文がありません。</p>'));
     enhanceArticleContent(content);
-    const seriesNames = getSeriesNames(terms(post,'tags'));
-    const tagTerms = await getTags();
-    for (const name of seriesNames) {
-      const seriesTerm = getSeriesTag(tagTerms, name) || terms(post,'tags').find(tag => getTermName(tag).toLowerCase() === `series:${name}`.toLowerCase());
-      const seriesTagName = getTermName(seriesTerm) || `series:${name}`;
+    const seriesToc = document.querySelector('#series-toc');
+    seriesToc.replaceChildren(); seriesToc.hidden = true;
+    const seriesNavigation = document.querySelector('#series-navigation');
+    seriesNavigation.replaceChildren();
+    const seriesFilters = new Map();
+    const addSeriesFilter = (name, filter) => {
+      if (!seriesFilters.has(name)) seriesFilters.set(name, []);
+      seriesFilters.get(name).push(filter);
+    };
+    terms(post, 'tags').filter(tag => getTermName(tag).toLowerCase().startsWith('series:'))
+      .forEach(tag => addSeriesFilter(getTermName(tag).slice(7).trim(), { tag: getTermName(tag) }));
+    getSeriesCategoryEntriesForPost(post, allCategories)
+      .forEach(entry => addSeriesFilter(entry.name, { category: getTermName(entry.term) }));
+    for (const [name, filters] of seriesFilters) {
       try {
-        const first = await getPosts({ page: 1, number: 100, tag: seriesTagName });
-        const posts = [...first.posts];
-        const pages = Math.min(Math.ceil(first.found / 100), 10);
-        if (pages > 1) posts.push(...(await allPostsForTag(seriesTagName, first.found)).filter(item => !posts.some(existing => String(existing.ID) === String(item.ID))));
-        buildSeriesToc(name, posts, id); buildSeriesNavigation(posts, id);
-      } catch (error) { console.warn('Series navigation unavailable', error); }
+        const resultSets = await Promise.all(filters.map(allPostsForFilter));
+        const posts = [...new Map(resultSets.flat().map(item => [String(item.ID), item])).values()];
+        buildSeriesToc(name, posts, id);
+        buildSeriesNavigation(name, posts, id);
+      } catch (error) {
+        console.warn('Series navigation unavailable', error);
+      }
     }
     state.hidden = true; article.hidden = false;
   } catch (error) {
