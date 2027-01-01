@@ -76,7 +76,6 @@ async function renderArticle() {
     document.querySelector('#reading-time').textContent = `約${readingMinutes(post.content)}分`;
     showTerms(document.querySelector('#article-categories'), terms(post,'categories'), 'badge');
     showTerms(document.querySelector('#article-tags'), terms(post,'tags').filter(t => !getTermName(t).toLowerCase().startsWith('series:')), 'tag');
-    document.querySelector('#source-link').href = post.URL || SITE.wordpressUrl;
     const imageUrl = post.featured_image || post.post_thumbnail?.URL || post.post_thumbnail?.url;
     if (imageUrl && /^https?:\/\//i.test(imageUrl)) { const img = document.querySelector('#featured-image'); img.src = imageUrl; img.alt = title; document.querySelector('#featured-wrap').hidden = false; }
     content.innerHTML = sanitizeArticleHtml(prepareEmbeds(post.content || '<p>この記事には本文がありません。</p>'));
