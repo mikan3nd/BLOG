@@ -10,3 +10,86 @@
 @media(max-width:900px){.site-shell{padding:0 5%}.hero{min-height:430px;padding-left:7%;margin-top:35px}.hero-art{right:3%;width:42%;opacity:.82}.hero-bottom{left:7%;right:7%}.post-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.card-image{height:210px}.content-section{margin-bottom:75px}.series-hero:after{right:5%;opacity:.6}}
 @media(max-width:620px){body{font-size:14px}.site-shell{padding:0 20px}.site-header{height:72px;gap:10px}.brand{min-width:0;gap:8px}.brand-mark{width:35px;height:35px;font-size:17px}.brand strong{font-size:12px}.brand small{font-size:8px}.main-nav{gap:13px;font-size:10px}.main-nav a:last-child{display:none}.theme-toggle{width:31px;height:31px;flex:0 0 31px}.hero{min-height:445px;margin:24px 0 70px;padding:48px 25px 65px;align-items:flex-start}.hero-copy{max-width:100%;padding-top:12px}.hero h1{font-size:36px}.hero-lede{font-size:12px;max-width:300px}.hero-art{width:61%;right:-6%;top:auto;bottom:10px;transform:none;opacity:.48}.hero-bottom{left:25px;right:25px;bottom:17px;font-size:8px}.hero-bottom span:last-child{max-width:130px;text-align:right}.content-section{margin-bottom:65px}.section-heading h2{font-size:23px}.section-note{font-size:9px}.search-form{height:48px}.filter-block{gap:10px}.filter-label{width:54px;flex-basis:54px;font-size:9px}.chip{font-size:9px;min-height:25px;padding:2px 8px}.post-grid{grid-template-columns:1fr;gap:15px;margin-top:23px}.post-card{display:grid;grid-template-columns:112px 1fr;min-height:144px}.card-image{height:100%;min-height:144px}.card-body{padding:12px 13px}.card-title{font-size:15px;margin:7px 0 5px}.card-excerpt{font-size:10px;-webkit-line-clamp:2;margin-bottom:8px}.card-body .badge{font-size:8px;padding:2px 6px}.card-meta{font-size:8px;padding-top:7px}.card-series{font-size:8px;padding-top:5px}.series-callout{padding:25px 20px;margin-bottom:60px;gap:12px}.series-callout h2{font-size:17px}.series-callout p{font-size:10px}.text-link{font-size:9px}.site-footer{min-height:78px;gap:8px;font-size:8px}.footer-brand{width:25px;height:25px;font-size:13px}.series-hero{margin:25px 0 48px;padding:40px 25px}.series-hero h1{font-size:38px}.series-hero:after{width:140px;height:140px;right:-20px;opacity:.5}.series-hero>p:last-child{font-size:11px;max-width:270px;position:relative;z-index:1}.series-card{grid-template-columns:1fr;gap:13px;padding:17px}.series-episodes{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}.series-episode{font-size:10px}.episode-date{font-size:8px}.article-main{margin:28px auto 65px}.back-link{margin-bottom:22px}.article-header h1{font-size:27px}.article-meta{gap:7px;font-size:9px}.article-meta #reading-time{padding-left:7px}.article-content{font-size:14px;line-height:1.95}.article-content h2{font-size:22px}.article-content h3{font-size:18px}.series-toc{padding:16px;margin:25px 0}.article-footer{align-items:flex-start;flex-direction:column}.series-nav-links{gap:7px}.series-nav-link{padding:11px;font-size:10px}.article-content table{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Fix the mobile post card: the link, not the article wrapper, owns the two-column layout. */
+@media (max-width: 620px) {
+  .post-card {
+    display: block;
+    min-height: 0;
+  }
+
+  .post-card > a {
+    display: grid;
+    grid-template-columns: minmax(88px, 32%) minmax(0, 1fr);
+    align-items: stretch;
+    height: 100%;
+  }
+
+  .card-image {
+    height: auto;
+    min-height: 148px;
+  }
+
+  .card-placeholder {
+    min-height: inherit;
+  }
+
+  .card-body {
+    min-width: 0;
+  }
+
+  .card-title,
+  .card-excerpt {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep the dark theme's card and filter controls legible and visually integrated. */
+:root[data-theme="dark"] .card-placeholder {
+  background: linear-gradient(145deg, #2b3d34, #24352d);
+  color: #abc0b2;
+}
+
+:root[data-theme="dark"] .badge {
+  background: #344a3e;
+  color: #d4e2d7;
+}
+
+:root[data-theme="dark"] .chip {
+  color: #c5d0c8;
+}
+
+:root[data-theme="dark"] .chip:hover {
+  color: #e2eee5;
+  border-color: #809587;
+}
+
+:root[data-theme="dark"] .chip.active {
+  background: #466c58;
+  border-color: #466c58;
+  color: #fff;
+}
+
+:root[data-theme="dark"] .text-link,
+:root[data-theme="dark"] .site-footer > a:last-child,
+:root[data-theme="dark"] .article-source a,
+:root[data-theme="dark"] .series-toc-title {
+  color: #b7cfbe;
+}
+
+:root[data-theme="dark"] .card-excerpt,
+:root[data-theme="dark"] .series-callout p {
+  color: #b5c3b9;
+}
+
+:root[data-theme="dark"] .main-nav {
+  color: #aebcb2;
+}
+
+:root[data-theme="dark"] .tag {
+  color: #c0cec4;
+}
+
+:root[data-theme="dark"] .search-form input::placeholder {
+  color: #aab8ad;
+}
